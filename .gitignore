@@ -1,0 +1,9 @@
+official/
+__pycache__/
+*.py[cod]
+*.nbc
+*.nbi
+.venv/
+.DS_Store
+.env
+*.key
