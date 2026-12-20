@@ -1,5 +1,4 @@
 import argparse
-import hashlib
 import multiprocessing as mp
 import os
 import sys
@@ -98,7 +97,6 @@ def main():
                 frame["candidate"] = len(results)
                 results.append(frame)
             summary = pd.concat(results, ignore_index=True)
-            summary.to_csv(ROOT / "tuning_scores.csv", index=False)
             means = summary.groupby("candidate").score.mean()
             best = int(means.idxmax()) if args.candidate is None else args.candidate
             assert (
@@ -110,19 +108,13 @@ def main():
         arrays = np.load(args.checkpoint, allow_pickle=False)
         weights, params = arrays["weights"], arrays["params"]
         if args.mode == "holdout":
-            frames = []
             for label, model, method in (
                 ("baseline", initial_weights(), "network"),
                 ("trained", weights, "network"),
                 ("planner", weights, "planner"),
             ):
                 print(label, flush=True)
-                frame = compare(pool, model, params, HOLDOUT_SEEDS, method)
-                frame["model"] = label
-                frames.append(frame)
-            pd.concat(frames, ignore_index=True).to_csv(
-                ROOT / "holdout_scores.csv", index=False
-            )
+                compare(pool, model, params, HOLDOUT_SEEDS, method)
             return
         if args.mode == "submit":
             jobs = [
@@ -149,17 +141,12 @@ def main():
         if expected_scores is not None:
             assert replayed == expected_scores
         episodes["score"] = replayed
-        score_path = args.output.with_name(args.output.stem + "_scores.csv")
-        episodes.to_csv(score_path, index=False)
         summary = episodes.groupby("opponent_id").score.agg(
             ["mean", "min", "max", "size"]
         )
         print(summary.to_string(), flush=True)
         print("Среднее:", summary["mean"].mean(), flush=True)
         print("Матчей ниже 5:", sum(episodes.score < 5), flush=True)
-        print(
-            "SHA256:", hashlib.sha256(args.output.read_bytes()).hexdigest(), flush=True
-        )
 
 
 if __name__ == "__main__":
